@@ -36,14 +36,15 @@ function yearsFor(profile: Profile, thisYear: number): Year[] {
   });
 }
 
-/** 今から12か月を順に並べる（月の単位）。 */
+/** 今から12か月を順に並べる（月の単位）。
+ *  year は節分で切り替わる占いの年（計算に使う）。画面に出すのは calendarYear（カレンダーの年。1月は year の翌年）。 */
 function monthsAhead(profile: Profile, today: Date) {
   const c = ctxFor(today);
   return Array.from({ length: 12 }, (_, k) => {
     const solarMonth = (c.solarMonth + k) % 12;
     const year = c.solarYear + Math.floor((c.solarMonth + k) / 12);
     const block = periodFor(year, profile.t).blocks[solarMonth];
-    return { year, solarMonth, level: block.level, stage: block.stage.n, month: block.date.getUTCMonth() + 1, now: k === 0 };
+    return { year, solarMonth, level: block.level, stage: block.stage.n, calendarYear: block.date.getUTCFullYear(), month: block.date.getUTCMonth() + 1, now: k === 0 };
   });
 }
 
@@ -177,7 +178,7 @@ function cautionBody(person: Profile, ahead: Ahead[], entry: Ahead) {
   const stage = periodFor(entry.year, person.t).blocks[entry.solarMonth].stage;
   const advice = entry.level === 4 ? '無理に進まず、休むこと・手放すことを優先して。大きな決断や契約は、この時期を避けるのが安全です。'
     : '広げるより守る時期。大きな決断や契約は、避けるか、余裕を持って。';
-  return '「' + tiers[entry.level] + '」の海況で、' + (run > 1 ? end.year + '年' + end.month + '月ごろまでの' + run + 'か月間、' : '') + '波が立ちやすくなります。'
+  return '「' + tiers[entry.level] + '」の海況で、' + (run > 1 ? end.calendarYear + '年' + end.month + '月ごろまでの' + run + 'か月間、' : '') + '波が立ちやすくなります。'
     + '海況は「' + stage.n + '」：' + stage.d + '。' + advice + '前の月のうちに、予定を詰めすぎないよう整えておくと安心です。';
 }
 
@@ -187,7 +188,7 @@ function bestBody(person: Profile, ahead: Ahead[], entry: Ahead) {
   const run = runLength(ahead, start, level => level <= 1);
   const end = ahead[start + run - 1];
   const stage = periodFor(entry.year, person.t).blocks[entry.solarMonth].stage;
-  return '「' + tiers[entry.level] + '」の海況で、' + (run > 1 ? end.year + '年' + end.month + '月ごろまでの' + run + 'か月間、' : '') + '流れに乗りやすくなります。'
+  return '「' + tiers[entry.level] + '」の海況で、' + (run > 1 ? end.calendarYear + '年' + end.month + '月ごろまでの' + run + 'か月間、' : '') + '流れに乗りやすくなります。'
     + '海況は「' + stage.n + '」：' + stage.d + '。始めたいことの一歩目は、この月に置くと進めやすいです。'
     + 'あなたの型は「' + SEASON[person.t.mod].act + '」力が出るので、その力を使う動き（人に会う・出す・申し込む）をこの月に寄せてみましょう。';
 }
@@ -255,9 +256,9 @@ export function LifeWave({ today, profile, questionId, initialYear, create, embe
       title={now.level <= 1 && (!nextGood || nextGood.year > thisYear + 1) ? '追い風は、いま吹いています' : nextGood ? nextGood.year + '年（' + (nextGood.year - thisYear) + '年後）' : 'しばらく凪が続きます'}
       body={nextGood ? nextGoodBody(person, thisYear, nextGood, now.level <= 1) : '派手な追い風はありませんが、荒れる年もありません。着実さが味方です。'}
       color={tierColors[nextGood?.level ?? 2]} delay={120} />
-    {caution && <Answer lock mark="!" kicker="これから1年で気をつけたい月" title={caution.year + '年' + caution.month + '月ごろ〜'}
+    {caution && <Answer lock mark="!" kicker="これから1年で気をつけたい月" title={caution.calendarYear + '年' + caution.month + '月ごろ〜'}
       body={cautionBody(person, ahead, caution)} color={tierColors[caution.level]} delay={240} />}
-    {best && <Answer lock mark="★" kicker="これから1年でいちばんの月" title={best.year + '年' + best.month + '月ごろ〜'}
+    {best && <Answer lock mark="★" kicker="これから1年でいちばんの月" title={best.calendarYear + '年' + best.month + '月ごろ〜'}
       body={bestBody(person, ahead, best)} color={tierColors[best.level]} delay={360} />}
 
     {!demo && <View key={selected} {...fx('up')} style={[S.card, styles.year, asStyle({ borderColor: tierColors[sel.level] })]}>
@@ -323,7 +324,7 @@ const styles = StyleSheet.create({
   question: { gap: 4, padding: 12, borderRadius: 14, backgroundColor: '#111a31', borderWidth: 1, borderColor: C.line },
   demo: { gap: 8, padding: 14, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.gold, backgroundColor: 'rgba(234,204,140,.08)' },
   demoText: { color: C.ink, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  chartCard: { padding: 14, gap: 6 },
+  chartCard: { paddingHorizontal: 18, paddingVertical: 24, gap: 6 },
   chart: { position: 'relative', paddingTop: 22 },
   rider: { position: 'absolute', marginLeft: -23, marginTop: -26 },
   link: { color: C.aqua, fontSize: 13, textDecorationLine: 'underline', textDecorationStyle: 'dotted' } as object as ViewStyle,
@@ -331,7 +332,7 @@ const styles = StyleSheet.create({
   answerMark: { width: 46, textAlign: 'center', fontSize: 30, lineHeight: 40, fontFamily: display },
   answerTitle: { color: C.ink, fontSize: 18, lineHeight: 26, fontWeight: '900' },
   answerBody: { color: C.muted, fontSize: 14, lineHeight: 23 },
-  year: { padding: 16, gap: 10, borderWidth: 1.5 },
+  year: { paddingHorizontal: 18, paddingVertical: 24, gap: 10, borderWidth: 1.5 },
   yearTier: { fontSize: 40, lineHeight: 52, fontFamily: display },
   yearText: { color: C.ink, fontSize: 16, lineHeight: 27, fontFamily: rounded, fontWeight: '700' },
   months: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 82 },

@@ -5,8 +5,10 @@ import { uiFiles } from './artFiles';
 
 /** [ファイル名（拡張子なし）, CSS の変数, 目印の class（無ければ、常に有効）] */
 const slots: [file: string, variable: string, flag?: string][] = [
+  // カードの枠は、四隅の飾りが大きくならないように、9枚（四隅・四辺・中央）に分けて敷く。元の絵は assets/ui/card.webp（四隅は 135×75 で切り出し）。
+  ['card-slice-tl', '--ui-card-tl', 'has-card'], ['card-slice-tr', '--ui-card-tr'], ['card-slice-bl', '--ui-card-bl'], ['card-slice-br', '--ui-card-br'],
+  ['card-slice-top', '--ui-card-top'], ['card-slice-bottom', '--ui-card-bottom'], ['card-slice-left', '--ui-card-left'], ['card-slice-right', '--ui-card-right'], ['card-slice-center', '--ui-card-center'],
   // 形ごとに画像を使い分けるもの（形は src/cardGlow.ts が測って、data-shape に入れる）
-  ['card', '--ui-card-bg', 'has-card'], ['card-wide', '--ui-card-wide-bg'], ['card-tall', '--ui-card-tall-bg'],
   ['button-gold', '--ui-button-bg'], ['button-gold-short', '--ui-button-short-bg'],
   ['button-quiet', '--ui-quiet-bg'], ['button-quiet-short', '--ui-quiet-short-bg'],
   ['field', '--ui-field-bg', 'has-field'], ['field-short', '--ui-field-short-bg'],

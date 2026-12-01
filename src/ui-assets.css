@@ -2,22 +2,28 @@
    画像のアドレスは、起動時に src/uiAssets.ts が、下の変数へ入れる（CSS の中に url() は書けない）。画像が無いあいだは、いまの見た目のまま。
    依頼メモは docs/codex-ui-assets.md。 */
 
-/* 全カード（Card 部品と、直接カード風に作った画面も含む） */
-[data-ui="card"], [data-glow-card] { background-image: var(--ui-card-bg, none); background-size: 100% 100%; background-repeat: no-repeat; }
+/* 全カード（Card 部品と、直接カード風に作った画面も含む）。
+   色つきの背景を部品の側に直接持っているカード（data-tinted）にも敷く（色は、縁の色と文字・印に残る）。
+   画像を丸ごと引き伸ばすと、大きいカード（特に iPad）で四隅の波の飾りも大きくなり、文字に重なる。
+   そのため、四隅は大きさを固定し、四辺と中央だけを伸ばす（+2px は継ぎ目を隠すための重なり）。 */
+.has-card [data-ui="card"], .has-card [data-glow-card], .has-card [data-tinted] {
+  --cw: 43px; --ch: 24px;
+  background-image: var(--ui-card-tl), var(--ui-card-tr), var(--ui-card-bl), var(--ui-card-br), var(--ui-card-top), var(--ui-card-bottom), var(--ui-card-left), var(--ui-card-right), var(--ui-card-center) !important;
+  background-position: left top, right top, left bottom, right bottom, center top, center bottom, left center, right center, center !important;
+  background-size: var(--cw) var(--ch), var(--cw) var(--ch), var(--cw) var(--ch), var(--cw) var(--ch),
+    calc(100% - 2 * var(--cw) + 2px) var(--ch), calc(100% - 2 * var(--cw) + 2px) var(--ch),
+    var(--cw) calc(100% - 2 * var(--ch) + 2px), var(--cw) calc(100% - 2 * var(--ch) + 2px),
+    calc(100% - 2 * var(--cw) + 2px) calc(100% - 2 * var(--ch) + 2px) !important;
+  background-repeat: no-repeat !important;
+}
 /* 金色の主要ボタン */
 [data-ui="gold"] { background-image: var(--ui-button-bg, none); background-size: 100% 100%; background-repeat: no-repeat; }
 /* 控えめなボタン・チップ */
 [data-ui="quiet"], [data-ui="chip"] { background-image: var(--ui-quiet-bg, none); background-size: 100% 100%; background-repeat: no-repeat; }
 /* 部品の形（縦横比）に合わせて、画像を選ぶ。形は src/cardGlow.ts が測って、data-shape に入れる（wide=横長 / tall=縦長 / short=幅が狭い）。 */
-[data-glow-card][data-shape="wide"] { background-image: var(--ui-card-wide-bg, var(--ui-card-bg, none)); }
-[data-glow-card][data-shape="tall"] { background-image: var(--ui-card-tall-bg, var(--ui-card-bg, none)); }
 [data-ui="gold"][data-shape="short"] { background-image: var(--ui-button-short-bg, var(--ui-button-bg, none)); }
 [data-ui="quiet"][data-shape="short"], [data-ui="chip"][data-shape="short"] { background-image: var(--ui-quiet-short-bg, var(--ui-quiet-bg, none)); }
 .has-field [data-ui="field"][data-shape="short"] { background-image: var(--ui-field-short-bg, var(--ui-field-bg)); }
-/* 色つきの背景を、部品の側に直接持っているカードにも、画像を敷く（色は、縁の色と文字・印に残る）。 */
-.has-card [data-tinted] { background-image: var(--ui-card-bg) !important; background-size: 100% 100% !important; background-repeat: no-repeat !important; }
-.has-card [data-tinted][data-shape="wide"] { background-image: var(--ui-card-wide-bg, var(--ui-card-bg)) !important; }
-.has-card [data-tinted][data-shape="tall"] { background-image: var(--ui-card-tall-bg, var(--ui-card-bg)) !important; }
 /* 下部タブバー */
 /* 画像の上の角が丸いので、左右と上を少しはみ出させて、角を見えなくする（画面の端にぴったり付く形）。 */
 [role="tablist"] { background-image: var(--ui-tabbar-bg, none); background-size: 112% 100%; background-position: center top; background-repeat: no-repeat; }
