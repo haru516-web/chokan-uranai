@@ -39,20 +39,25 @@ const SvgRoot = React.forwardRef<Svg, SvgProps>(function SvgRoot(props, forwarde
         clone.setAttribute('width', String(pixelWidth));
         clone.setAttribute('height', String(pixelHeight));
         const markup = new XMLSerializer().serializeToString(clone);
-        const objectUrl = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
         const image = new Image();
-        image.onload = () => {
-          URL.revokeObjectURL(objectUrl);
-          const canvas = document.createElement('canvas');
-          canvas.width = pixelWidth * 2;
-          canvas.height = pixelHeight * 2;
-          const context = canvas.getContext('2d');
-          if (!context) return;
-          context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          callback(canvas.toDataURL('image/png').split(',')[1] ?? '');
+        const draw = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = pixelWidth * 2;
+            canvas.height = pixelHeight * 2;
+            const context = canvas.getContext('2d');
+            if (!context) { callback(''); return; }
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            callback(canvas.toDataURL('image/png').split(',')[1] ?? '');
+          } catch {
+            callback('');
+          }
         };
-        image.onerror = () => URL.revokeObjectURL(objectUrl);
-        image.src = objectUrl;
+        // iPhone では、SVG の中の絵の準備が onload より遅れて、絵の無い画像になることがあるので、少し待ってから描く。
+        image.onload = () => { setTimeout(draw, 300); };
+        image.onerror = () => callback('');
+        // 端末内のファイルから開いた画面（配信版）でも書き出せるよう、blob ではなく data URI で読み込む。
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup);
       },
     });
   }, []);

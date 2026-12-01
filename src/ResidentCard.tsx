@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, SvgImage, Text as SvgText, type Svg as SvgHandle } from './web/svg';
-import { godArt, residentArt } from './art';
 import { type readDay, type Profile } from './domain';
 import { labelOf, SEASON, solarMonthStartDate, solarStageStartDate } from './scoring';
+import { shareGodArt, shareResidentArt } from './shareArt';
 import { TideWheel } from './TideCharts';
 import { Button, C, Card, Chip, Chips, S } from './ui';
 import { headwind, ownResident, residents, vortex } from './voyage';
@@ -61,22 +61,6 @@ export function TideFlow({ profile, context, showCalendar }: {
 
 const godNames = ['冬凪', '春霞', '夏照', '秋津'];
 
-/** 共有画像に埋め込めるよう、画像を data URI にして読み込む（書き出し時は外部の画像を読めないため）。 */
-function useDataUri(url: string | undefined) {
-  const [uri, setUri] = useState<string>();
-  useEffect(() => {
-    if (!url) return;
-    let live = true;
-    fetch(url).then(response => response.blob()).then(blob => new Promise<string>(resolve => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.readAsDataURL(blob);
-    })).then(data => { if (live) setUri(data); }).catch(() => {});
-    return () => { live = false; };
-  }, [url]);
-  return uri;
-}
-
 const stars = [[70, 120, 2], [118, 60, 1.6], [520, 96, 2.2], [545, 170, 1.4], [60, 250, 1.4], [548, 300, 1.8], [84, 700, 1.6], [530, 640, 2], [300, 52, 1.5], [460, 40, 1.3], [150, 168, 1.2]];
 
 export function ShareTideCard({ profile }: { profile: Profile }) {
@@ -89,15 +73,15 @@ export function ShareTideCard({ profile }: { profile: Profile }) {
   const mod = profile.t.mod;
   const season = SEASON[mod];
   const accent = season.col;
-  const godUri = useDataUri(godArt[mod]);
-  const residentUri = useDataUri(residentArt[Number(entry.id) - 1]);
-  const ready = !!godUri && !!residentUri;
+  // 共有画像に描く絵は、画像データで埋め込む（ファイルから読んだ絵は、配信版で書き出しを止められる）。
+  const godUri = shareGodArt[mod];
+  const residentUri = shareResidentArt[Number(entry.id) - 1];
   // 「あり」の印だけ載せる（なしは表示しない）。
   const marks = [profile.t.minus && '− 向かい風の印', profile.t.A && 'A 渦の印'].filter(Boolean).join('　·　');
   const hookLines = (entry.hook.match(/.{1,22}/gu) ?? []).slice(0, 3);
 
   async function share() {
-    if (!svg.current || busy || !ready) return;
+    if (!svg.current || busy) return;
     setBusy(true);
     setStatus('');
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -157,11 +141,11 @@ export function ShareTideCard({ profile }: { profile: Profile }) {
 
         <Circle cx={300} cy={338} r={198} stroke={accent} strokeOpacity={0.55} strokeWidth={1.5} fill="none" />
         <Circle cx={300} cy={338} r={186} stroke={C.gold} strokeWidth={3.5} fill="#0d1324" />
-        {residentUri && <SvgImage href={residentUri} x={124} y={162} width={352} height={352} clipPath="url(#tide-clip)" preserveAspectRatio="xMidYMid slice" />}
+        <SvgImage href={residentUri} x={124} y={162} width={352} height={352} clipPath="url(#tide-clip)" preserveAspectRatio="xMidYMid slice" />
 
         <Circle cx={130} cy={502} r={84} fill="#0d1324" fillOpacity={0.92} stroke={accent} strokeWidth={3} />
         <Circle cx={130} cy={502} r={76} fill={accent} fillOpacity={0.14} />
-        {godUri && <SvgImage href={godUri} x={48} y={420} width={164} height={164} preserveAspectRatio="xMidYMid meet" />}
+        <SvgImage href={godUri} x={48} y={420} width={164} height={164} preserveAspectRatio="xMidYMid meet" />
         <Rect x={64} y={574} width={132} height={32} rx={16} fill="#0d1324" stroke={accent} strokeWidth={1.5} />
         <SvgText x={130} y={596} fill={accent} fontSize={15} fontWeight="bold" textAnchor="middle">{`${season.n}の神　${godNames[mod]}`}</SvgText>
 
@@ -174,8 +158,8 @@ export function ShareTideCard({ profile }: { profile: Profile }) {
         <SvgText x={300} y={918} fill={C.muted} fontSize={13} textAnchor="middle" letterSpacing={2}>あなたの海をひらく　潮環占い</SvgText>
       </Svg>
     </View>
-    <Button disabled={busy || !ready} onPress={() => { void share(); }}>
-      {busy || !ready ? '画像を用意しています…' : Platform.OS === 'web' ? '潮札のPNGを保存' : '潮札の画像を共有'}
+    <Button disabled={busy} onPress={() => { void share(); }}>
+      {busy ? '画像を用意しています…' : Platform.OS === 'web' ? '潮札のPNGを保存' : '潮札の画像を共有'}
     </Button>
     {!!status && <Text style={S.body} accessibilityLiveRegion="polite">{status}</Text>}
   </Card>;
