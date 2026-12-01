@@ -2,7 +2,7 @@
   "expo": {
     "name": "潮環占い",
     "slug": "chokan-uranai",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "icon": "./assets/art/app-icon.png",
