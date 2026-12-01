@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactNode } from 'react';
-import { currents, godArt, residentArt, scenes, stages, tierArt } from './art';
+import { currents, residentArt, scenes, stages, tierArt } from './art';
 import { Image } from './web/image';
 import { noteResultViewed } from './review';
 import { blobToDataUrl, canShareNatively, shareImage } from './web/native';
@@ -10,6 +10,7 @@ import { addDays, calendarEvents, dateKey, dateLabel, readDay, residentIndex, sh
 import { NameReadingDetails, TypeFortunes, TypeTraits } from './NameReading';
 import { SelectedQuestionReading } from './Questions';
 import { TideFlow } from './ResidentCard';
+import { shareGodArt } from './shareArt';
 import { ctxFor, DAY_STAGES, FIVE_PHASES, labelOf, OUTER, SEASON, STAGES, stageFor } from './scoring';
 import { Meter, MoonFacts, SeaGlobe } from './TideCharts';
 import { GodAnimation } from './GodAnimation';
@@ -97,7 +98,7 @@ export function Today({ people, activeId, onSwitch, onAdd, onManage, today, prof
       const blob = await makePosterImage({
         color: ['#efd393', '#b6dfc4', '#c1d2ef', '#ff5a4d', '#e0245e'][rank <= 16 ? 0 : rank <= 56 ? 1 : rank <= 104 ? 2 : rank <= 144 ? 3 : 4],
         level: rank <= 16 ? 0 : rank <= 56 ? 1 : rank <= 104 ? 2 : rank <= 144 ? 3 : 4,
-        godUrl: godArt[reading.row.t.mod], dateText: dateLabel(c),
+        godUrl: shareGodArt[reading.row.t.mod], dateText: dateLabel(c),
         personName: activePerson && !activePerson.me ? activePerson.inputs.name : undefined,
         plate: labelOf(reading.row.t), band: resident?.band ?? '', rank, dayWord, line: reading.outlook.line, marks: reading.outlook.marks, action: reading.outlook.action,
       });
