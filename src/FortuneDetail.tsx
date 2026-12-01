@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   sea: { padding: 16, gap: 6, backgroundColor: '#15213d' },
   seaText: { color: C.ink, fontSize: 17, lineHeight: 29, fontFamily: rounded, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  area: { flexGrow: 1, flexBasis: '46%', minWidth: 128, padding: 14, gap: 6 },
+  area: { flexGrow: 1, flexBasis: '46%', minWidth: 128, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 6 },
   areaIcon: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   areaText: { color: C.muted, fontSize: 14, lineHeight: 23 },
   best: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9 },
