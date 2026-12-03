@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { harbor } from './art';
 import { readDay, tierColors, tiers, type Profile } from './domain';
 import { ResidentSymbol, TideMarks } from './ResidentCard';
-import { OUTER, STAGES } from './scoring';
+import { labelOf, OUTER, STAGES } from './scoring';
 import { Button, C, Card, Chip, Chips, Heading, S, Section } from './ui';
 import { categories, featuredQuestions, findQuestion, ownResident, questions, residentLens, type Question } from './voyage';
+import { fixedTypeCopy } from './dailyTypeCopy';
 
 export function QuestionSea({ open, create }: { open: (id: string) => void; create?: () => void }) {
   const [browse, setBrowse] = useState(false);
@@ -38,26 +39,27 @@ export function QuestionSea({ open, create }: { open: (id: string) => void; crea
   </View>;
 }
 
-export function PersonalQuestionReading({ question, profile }: { question: Question; profile: Profile }) {
+export function PersonalQuestionReading({ question, profile, dailyNote }: { question: Question; profile: Profile; dailyNote?: string }) {
   const entry = ownResident(profile);
   return <Card>
     <Text style={S.kicker}>あなたの海から、もう一つ</Text>
     <View style={S.row}>
       <ResidentSymbol entry={entry} profile={profile} size={57} />
       <View style={{ flex: 1 }}>
-        <Text style={S.h2}>{entry.band}</Text>
-        <Text style={S.body}>{entry.subtitle}</Text>
+        <Text style={S.h2}>{labelOf(profile.t)}</Text>
+        <Text style={S.body}>{entry.band}</Text>
       </View>
     </View>
     <Text style={S.h3}>{entry.summary}</Text>
     <Text style={styles.prose}>{residentLens(profile, question)}</Text>
+    {dailyNote && <Text style={S.body}>{dailyNote}</Text>}
     <TideMarks profile={profile} />
     <Text style={S.tiny}>あなたの占いタイプから、この問いを別の角度で考えるヒントです。</Text>
   </Card>;
 }
 
-export function SelectedQuestionReading({ question, profile }: {
-  question: Question; profile: Profile;
+export function SelectedQuestionReading({ question, profile, dailyNote }: {
+  question: Question; profile: Profile; dailyNote?: string;
 }) {
   return <>
     <Section title="選んだ問いを、私の海で読む" />
@@ -66,7 +68,7 @@ export function SelectedQuestionReading({ question, profile }: {
       <Text style={S.tiny}>みんなに共通する読み</Text>
       <Text style={S.body}>{question.title}</Text>
     </Card>
-    <PersonalQuestionReading question={question} profile={profile} />
+    <PersonalQuestionReading question={question} profile={profile} dailyNote={dailyNote} />
   </>;
 }
 
@@ -86,13 +88,14 @@ export function QuestionAnswer({ question, profile, today, personal, saved, togg
       {!personal && <Text style={styles.prose} selectable>{question.answer}</Text>}
     </Card>
     {personal && reading && profile ? <>
-      <PersonalQuestionReading question={question} profile={profile} />
+    <PersonalQuestionReading question={question} profile={profile} dailyNote={fixedTypeCopy(profile.t, 'question', 2)} />
       <Card>
         <Text style={S.h2}>いまの海を重ねる</Text>
         <Text style={[S.body, { color: tierColors[reading.layers.year] }]}>{reading.context.Y}年の海流　{OUTER[reading.context.outer].n} ／ {tiers[reading.layers.year]}</Text>
         <Text style={[S.body, { color: tierColors[reading.layers.block] }]}>四か月の海況　{STAGES[reading.context.stage].n} ／ {tiers[reading.layers.block]}</Text>
         <Text style={[S.body, { color: reading.outlook.color }]}>今日の潮　{reading.context.moon} ／ {reading.outlook.title}</Text>
         <Text style={S.body}>{reading.layers.text}</Text>
+        <Text style={S.body}>{reading.outlook.typeAdvice}</Text>
       </Card>
       <Section title="その悩みが強かったのは、いつ頃でしたか？" />
       <Button onPress={history}>あの頃の海と比べる</Button>
@@ -114,7 +117,7 @@ export function QuestionAnswer({ question, profile, today, personal, saved, togg
         </>}
         <Chip active={saved} onPress={toggle}>{saved ? '今日の保存を取り消す' : '残しておく'}</Chip>
       </Chips>
-      <Text style={S.tiny}>{reaction === 'different' ? 'しっくりくる別の問いも選べます。' : '「残しておく」を選ぶと、今日の日付と問いがこの端末の航海帳に残ります。'}</Text>
+      <Text style={S.tiny}>{reaction === 'different' ? 'しっくりくる別の問いも選べます。' : '「残しておく」を選ぶと、今日の日付と問いがこの端末に保存されます。'}</Text>
     </Card>
     <Button quiet onPress={browse}>別の問いを見る</Button>
   </View>;

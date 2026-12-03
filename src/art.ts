@@ -23,6 +23,12 @@ export const residentArt: number[] = [
   require('../assets/art/resident-15.webp'),
   require('../assets/art/resident-16.webp'),
 ];
+export const traitIcons = {
+  relations: require('../assets/art/icon-trait-relations.webp'),
+  shadow: require('../assets/art/icon-trait-shadow.webp'),
+  question: require('../assets/art/icon-trait-question.webp'),
+  action: require('../assets/art/icon-trait-action.webp'),
+};
 export const currents: number[] = [
   require('../assets/art/current-01.webp'),
   require('../assets/art/current-02.webp'),
@@ -61,3 +67,29 @@ export const scenes: number[] = [
   require('../assets/art/scene-07.webp'),
   require('../assets/art/scene-08.webp'),
 ];
+
+export const tarotCardArts: number[] = [
+  require('../assets/art/tarot-00-the-fool.webp'),
+  require('../assets/art/tarot-01-the-magician.webp'),
+  require('../assets/art/tarot-02-the-high-priestess.webp'),
+  require('../assets/art/tarot-03-the-empress.webp'),
+  require('../assets/art/tarot-04-the-emperor.webp'),
+  require('../assets/art/tarot-05-the-hierophant.webp'),
+  require('../assets/art/tarot-06-the-lovers.webp'),
+  require('../assets/art/tarot-07-the-chariot.webp'),
+  require('../assets/art/tarot-08-strength.webp'),
+  require('../assets/art/tarot-09-the-hermit.webp'),
+  require('../assets/art/tarot-10-wheel-of-fortune.webp'),
+  require('../assets/art/tarot-11-justice.webp'),
+  require('../assets/art/tarot-12-the-hanged-man.webp'),
+  require('../assets/art/tarot-13-death.webp'),
+  require('../assets/art/tarot-14-temperance.webp'),
+  require('../assets/art/tarot-15-the-devil.webp'),
+  require('../assets/art/tarot-16-the-tower.webp'),
+  require('../assets/art/tarot-17-the-star.webp'),
+  require('../assets/art/tarot-18-the-moon.webp'),
+  require('../assets/art/tarot-19-the-sun.webp'),
+  require('../assets/art/tarot-20-judgement.webp'),
+  require('../assets/art/tarot-21-the-world.webp'),
+];
+export const tarotBack = require('../assets/art/tarot-back.webp');

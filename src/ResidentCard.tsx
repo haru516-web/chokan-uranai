@@ -4,7 +4,7 @@ import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { dateLabel, type readDay, type Profile } from './domain';
 import { DailyRank } from './DailyRank';
 import { GodAnimation } from './GodAnimation';
-import { OUTER, SEASON, STAGES } from './scoring';
+import { labelOf, OUTER, SEASON, STAGES } from './scoring';
 import { TideWheel } from './TideCharts';
 import { Button, C, Card, S } from './ui';
 import { headwind, ownResident, residents, vortex } from './voyage';
@@ -45,8 +45,8 @@ export function TideSummary({ profile, reading, isToday = true, children }: {
   const { context } = reading;
   return <View style={[S.card, S.pad, styles.crest]}>
     <Text style={S.kicker}>あなたの占いタイプ</Text>
-    <Text style={[S.title, styles.center]} accessibilityRole="header">{entry.band}</Text>
-    <Text style={[S.body, styles.center]}>{entry.subtitle}</Text>
+    <Text style={[S.title, styles.center]} accessibilityRole="header">{labelOf(profile.t)}</Text>
+    <Text style={[S.body, styles.center]}>{entry.band}</Text>
     <Text style={[S.tiny, styles.center]}>{dateLabel(context)}</Text>
     <View style={styles.resultRow}>
       <GodAnimation index={season} style={styles.god} label={SEASON[season].n + 'の神'} />
@@ -57,9 +57,10 @@ export function TideSummary({ profile, reading, isToday = true, children }: {
   </View>;
 }
 
-export function TideFlow({ profile, context, showCalendar }: {
+export function TideFlow({ profile, context, showCalendar, dailyNote }: {
   profile: Profile; context: ReturnType<typeof readDay>['context'];
   showCalendar: (date: Date, mode: 'current' | 'stage') => void;
+  dailyNote: string;
 }) {
   return <Card>
     <View style={styles.flow}>
@@ -68,6 +69,7 @@ export function TideFlow({ profile, context, showCalendar }: {
       <TideWheel context={context} profile={profile}
         onYear={year => showCalendar(new Date(Date.UTC(year, context.MO - 1, 1)), 'current')}
         onMonth={month => showCalendar(new Date(Date.UTC(context.Y, month - 1, 1)), 'stage')} />
+      <Text style={S.body}>{dailyNote}</Text>
     </View>
   </Card>;
 }
@@ -115,11 +117,11 @@ export function ShareTideCard({ profile }: { profile: Profile }) {
     <Text style={S.body}>共有する画像に入るのは、ここに表示された内容だけです。</Text>
     <View style={{ alignItems: 'center' }}>
       <Svg ref={svg} width={previewWidth} height={previewWidth * 460 / 420} viewBox="0 0 420 460"
-        accessibilityLabel={`${entry.band}、${entry.subtitle}。 ${entry.hook}`} accessible>
+        accessibilityLabel={`${labelOf(profile.t)}、${entry.band}。 ${entry.hook}`} accessible>
         <Rect width={420} height={460} rx={22} fill={C.base} />
         <Rect x={15} y={15} width={390} height={430} rx={16} stroke={C.gold} fill="none" />
-        <SvgText x={210} y={107} fill={C.ink} fontSize={42} fontWeight="bold" textAnchor="middle">{entry.band}</SvgText>
-        <SvgText x={210} y={144} fill={C.gold} fontSize={18} textAnchor="middle">{entry.subtitle}</SvgText>
+        <SvgText x={210} y={107} fill={C.ink} fontSize={42} fontWeight="bold" textAnchor="middle">{labelOf(profile.t)}</SvgText>
+        <SvgText x={210} y={144} fill={C.gold} fontSize={18} textAnchor="middle">{entry.band}</SvgText>
         <Path d="M16 224Q113 171 209 227T404 221M16 240Q113 187 209 243T404 237" stroke={C.line} fill="none" />
         <G transform="translate(158 172) scale(1.3)"><SymbolLines entry={entry} /></G>
         {hookLines.map((line, i) => <SvgText key={i} x={210} y={318 + 23 * i} fill={C.ink} fontSize={15} textAnchor="middle">{line}</SvgText>)}

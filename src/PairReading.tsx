@@ -30,10 +30,9 @@ export function PairReading({ profile }: { profile: Profile | null }) {
       {[first, second].map((person, i) => {
         const entry = ownResident(person);
         return <View key={i} style={[S.card, S.pad, { flex: 1, alignItems: 'center' }]}>
-          <Text style={S.h3}>{entry.band}</Text>
-          <Text style={[S.tiny, { textAlign: 'center' }]}>{entry.subtitle}</Text>
+          <Text style={S.h3}>{labelOf(person.t)}</Text>
+          <Text style={[S.tiny, { textAlign: 'center' }]}>{entry.band}</Text>
           <ResidentSymbol entry={entry} profile={person} />
-          <Text style={S.kicker}>{labelOf(person.t)}</Text>
         </View>;
       })}
     </View>

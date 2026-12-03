@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -7,30 +7,35 @@ import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { harbor, seal } from './src/art';
 import { blankInputs, dateKey, jstToday, makeProfile, validate, type Inputs } from './src/domain';
-import { LifeChart, QuestionTrail, ReflectionEditor } from './src/LifeChart';
+import { LifeChart, QuestionTrail } from './src/LifeChart';
 import { ProfileForm } from './src/ProfileForm';
 import { PairReading } from './src/PairReading';
 import { QuestionAnswer, QuestionSea } from './src/Questions';
 import { ShareTideCard } from './src/ResidentCard';
 import { Today } from './src/Today';
-import { Atlas, Calendar, Chapter, Journal, Myth, NoteEditor, Ranking, Resident, type Note } from './src/screens';
+import { TypeReading } from './src/TypeReading';
+import { NativeTarot, type SavedTarotDraw } from './src/NativeTarot';
+import { findTarot } from './src/tarotDeck';
+import { Atlas, Calendar, Chapter, Myth, Ranking, Resident } from './src/screens';
 import { C, S } from './src/ui';
-import { findQuestion, type Reflection, type SavedQuestion } from './src/voyage';
+import { findQuestion, type SavedQuestion } from './src/voyage';
 
 const tabs = [
-  { id: 'today', label: '今日', mark: '☾' },
-  { id: 'questions', label: '問い', mark: '◌' },
-  { id: 'chart', label: '海図', mark: '◈' },
-  { id: 'atlas', label: '図鑑', mark: '✦' },
-  { id: 'journal', label: '航海帳', mark: '⌑' },
+  { id: 'today', label: '占い', mark: '☾', accent: '#eacc8c' },
+  { id: 'reading', label: '鑑定', mark: '✺', accent: '#f2b49a' },
+  { id: 'tarot', label: 'タロット', mark: '✧', accent: '#c9a8f0' },
+  { id: 'match', label: '相性', mark: '♡', accent: '#f0a8c0' },
+  { id: 'chart', label: '人生', mark: '◈', accent: '#f0b48f' },
+  { id: 'atlas', label: '図鑑', mark: '✦', accent: '#d6a8e8' },
 ] as const;
-type Tab = typeof tabs[number]['id'];
+type VisibleTab = typeof tabs[number]['id'];
+type Tab = VisibleTab | 'questions';
+const tabIds: Tab[] = ['today', 'reading', 'tarot', 'match', 'chart', 'atlas', 'questions'];
 type Detail =
   | { kind: 'profile'; questionId?: string }
   | { kind: 'question'; id: string; personal?: boolean }
   | { kind: 'compare'; id: string }
   | { kind: 'homecoming'; year: number }
-  | { kind: 'reflection'; year: number; month: number; questionId?: string; id?: number }
   | { kind: 'trail'; id: string }
   | { kind: 'share' }
   | { kind: 'calendar'; date?: Date; mode?: 'current' | 'stage' }
@@ -38,11 +43,10 @@ type Detail =
   | { kind: 'pair' }
   | { kind: 'resident'; index: number }
   | { kind: 'chapter'; index: number }
-  | { kind: 'note'; day: string }
   | { kind: 'rank'; date: Date };
 
-type Saved = { inputs: Inputs | null; notes: Note[]; favorites: number[]; read: number[]; questions: SavedQuestion[]; reflections: Reflection[] };
-const empty: Saved = { inputs: null, notes: [], favorites: [], read: [], questions: [], reflections: [] };
+type Saved = { inputs: Inputs | null; notes: { day: string; text: string }[]; favorites: number[]; read: number[]; questions: SavedQuestion[]; tarotDraw: SavedTarotDraw | null; tarotLog: SavedTarotDraw[]; readingDay: string | null };
+const empty: Saved = { inputs: null, notes: [], favorites: [], read: [], questions: [], tarotDraw: null, tarotLog: [], readingDay: null };
 const storageKey = 'chokan/v1';
 let pendingSave: Promise<void> = Promise.resolve();
 
@@ -56,7 +60,9 @@ function Voyage() {
   const [stored, setStored] = useState<Saved>(empty);
   const [inputs, setInputs] = useState<Inputs | null>(null);
   const [today, setToday] = useState(jstToday);
-  const [tab, setTab] = useState<Tab>('questions');
+  const [tab, setTab] = useState<Tab>('today');
+  const activeTab: VisibleTab = tab === 'questions' ? 'today' : tab;
+  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(() => new Set<Tab>(['today']));
   const [path, setPath] = useState<Detail[]>([]);
   const [todayVisit, setTodayVisit] = useState(0);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string>();
@@ -64,6 +70,11 @@ function Voyage() {
   const profile = inputs ? makeProfile(inputs) : null;
   const selectedQuestion = findQuestion(selectedQuestionId);
   const day = dateKey(today);
+
+  useEffect(() => {
+    if (!ready || tab !== 'reading' || detail || !profile || stored.readingDay === day) return;
+    setStored(previous => previous.readingDay === day ? previous : { ...previous, readingDay: day });
+  }, [ready, tab, detail, !!profile, stored.readingDay, day]);
 
   useEffect(() => {
     let mounted = true;
@@ -98,13 +109,22 @@ function Voyage() {
   function go(next: Tab) {
     setPath([]);
     setTab(next);
+    setVisitedTabs(previous => previous.has(next) ? previous : new Set(previous).add(next));
     if (Platform.OS === 'ios') void Haptics.selectionAsync().catch(() => {});
+  }
+  function drawTarot(cardId: string) {
+    const drawDay = dateKey(jstToday());
+    setStored(previous => {
+      const alreadyDrawn = previous.tarotDraw?.day === drawDay && !!findTarot(previous.tarotDraw.cardId);
+      if (alreadyDrawn || !findTarot(cardId)) return previous;
+      const entry = { day: drawDay, cardId };
+      return { ...previous, tarotDraw: entry, tarotLog: [...previous.tarotLog.filter(item => item.day !== drawDay), entry].slice(-400) };
+    });
   }
   const open = (next: Detail) => setPath(previous => [...previous, next]);
   const back = () => setPath(previous => previous.slice(0, -1));
   const openResident = (index: number) => open({ kind: 'resident', index });
   const openChapter = (index: number) => open({ kind: 'chapter', index });
-  const openNote = (day: string) => open({ kind: 'note', day });
   const editProfile = () => open({ kind: 'profile' });
   const openRanking = (date: Date) => open({ kind: 'rank', date });
   const openQuestion = (id: string, personal = false) => open({ kind: 'question', id, personal });
@@ -112,8 +132,6 @@ function Voyage() {
   const openMyth = () => open({ kind: 'myth' });
   const openTrail = (id: string) => open({ kind: 'trail', id });
   const compare = (id: string) => open({ kind: 'compare', id });
-  const writeReflection = (year: number, month: number, questionId?: string) => open({ kind: 'reflection', year, month, questionId });
-  const editReflection = (record: Reflection) => open({ kind: 'reflection', year: record.year, month: record.month, id: record.id });
 
   function removeQuestion(id: string, day: string) {
     setStored(previous => ({ ...previous, questions: previous.questions.filter(entry => entry.id !== id || entry.day !== day) }));
@@ -134,13 +152,18 @@ function Voyage() {
     setSelectedQuestionId(questionId);
     setTodayVisit(previous => previous + 1);
     setPath([]);
-    setTab('today');
+    const returnTab = tab === 'reading' ? 'reading' : 'today';
+    setTab(returnTab);
+    setVisitedTabs(previous => previous.has(returnTab) ? previous : new Set(previous).add(returnTab));
     if (Platform.OS === 'ios') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }
 
-  const body = {
-    today: <Today today={today} profile={profile} goMyth={openMyth} openCalendar={openCalendar} create={editProfile}
-      ranks={openRanking} onSave={openNote} questions={stored.questions} reflections={stored.reflections}
+  const screens = {
+    today: <TypeReading profile={profile} create={editProfile} openQuestions={() => go('questions')}
+      forget={() => { setInputs(null); setSelectedQuestionId(undefined); setStored(previous => ({ ...previous, inputs: null })); }}
+      shareTideCard={() => open({ kind: 'share' })} selectedQuestion={selectedQuestion ? { question: selectedQuestion } : undefined} />,
+    reading: <Today key={'reading-' + todayVisit} today={today} profile={profile} goMyth={openMyth} openCalendar={openCalendar} create={editProfile}
+      ranks={openRanking} questions={stored.questions}
       openQuestion={id => openQuestion(id, true)} openQuestions={() => go('questions')}
       shareTideCard={() => open({ kind: 'share' })}
       selectedQuestion={selectedQuestion ? {
@@ -150,15 +173,14 @@ function Voyage() {
         compare: () => compare(selectedQuestion.id),
       } : undefined}
       openHomecoming={() => open({ kind: 'homecoming', year: today.getUTCFullYear() - 12 })} />,
-    questions: <QuestionSea open={openQuestion} create={profile ? undefined : editProfile} />,
+    tarot: <NativeTarot today={today} savedDraw={stored.tarotDraw} log={stored.tarotLog} onDraw={drawTarot}
+      profile={profile} create={editProfile} />,
+    match: <PairReading profile={profile} />,
     chart: <LifeChart today={today} profile={profile} create={editProfile} calendar={() => openCalendar()}
-      write={writeReflection} showToday={() => go('today')} records={stored.reflections} edit={editReflection} />,
-    atlas: <Atlas profile={profile} favorites={stored.favorites} open={openResident} myth={openMyth} pair={() => open({ kind: 'pair' })} />,
-    journal: <Journal profile={profile} notes={stored.notes} edit={editProfile} pair={() => open({ kind: 'pair' })} showToday={() => go('today')}
-      questions={stored.questions} reflections={stored.reflections} openTrail={openTrail} editReflection={editReflection} openChart={() => go('chart')}
-      create={() => openNote(dateKey(today))} openNote={openNote}
-      onForget={() => { setInputs(null); setSelectedQuestionId(undefined); setStored(previous => ({ ...previous, inputs: null })); }} />,
-  }[tab];
+      showToday={() => go('today')} />,
+    atlas: <Atlas profile={profile} favorites={stored.favorites} open={openResident} myth={openMyth} pair={() => go('match')} />,
+    questions: <QuestionSea open={openQuestion} create={profile ? undefined : editProfile} />,
+  } satisfies Record<Tab, ReactNode>;
 
   function detailBody(detail: Detail) {
     switch (detail.kind) {
@@ -170,31 +192,16 @@ function Voyage() {
         return question && <QuestionAnswer question={question} profile={profile} today={today} personal={!!detail.personal && !!profile}
           saved={stored.questions.some(entry => entry.id === question.id && entry.day === day)} toggle={() => toggleQuestion(question.id)}
           readOwn={() => profile ? openQuestion(question.id, true) : open({ kind: 'profile', questionId: question.id })}
-          browse={() => go('questions')} history={() => compare(question.id)} showToday={() => go('today')} />;
+          browse={() => go('questions')} history={() => compare(question.id)} showToday={() => go('reading')} />;
       }
       case 'compare':
         return <LifeChart today={today} profile={profile} questionId={detail.id} create={() => open({ kind: 'profile', questionId: detail.id })}
-          write={writeReflection} showToday={() => go('today')} records={stored.reflections} edit={editReflection} />;
+          showToday={() => go('today')} />;
       case 'homecoming':
         return <LifeChart today={today} profile={profile} initialYear={detail.year} create={editProfile}
-          write={writeReflection} showToday={() => go('today')} records={stored.reflections} edit={editReflection} />;
-      case 'reflection': {
-        const existing = stored.reflections.find(record => record.id === detail.id);
-        return <ReflectionEditor initial={detail} existing={existing} save={value => {
-          setStored(previous => ({
-            ...previous,
-            reflections: existing
-              ? previous.reflections.map(record => record.id === existing.id ? { ...value, id: existing.id } : record)
-              : [{ ...value, id: Math.max(Date.now(), (previous.reflections[0]?.id ?? 0) + 1) }, ...previous.reflections],
-          }));
-          if (existing) back(); else go('journal');
-        }} remove={existing ? () => {
-          setStored(previous => ({ ...previous, reflections: previous.reflections.filter(record => record.id !== existing.id) }));
-          back();
-        } : undefined} />;
-      }
+          showToday={() => go('today')} />;
       case 'trail':
-        return <QuestionTrail id={detail.id} saved={stored.questions} records={stored.reflections} edit={editReflection}
+        return <QuestionTrail id={detail.id} saved={stored.questions}
           reopen={() => openQuestion(detail.id)} compare={() => compare(detail.id)} remove={day => removeQuestion(detail.id, day)} />;
       case 'share':
         return profile && <ShareTideCard profile={profile} />;
@@ -214,18 +221,6 @@ function Voyage() {
         const { index } = detail;
         return <Chapter index={index} read={stored.read.includes(index)} open={openChapter}
           done={() => setStored(previous => previous.read.includes(index) ? previous : { ...previous, read: [...previous.read, index] })} />;
-      }
-      case 'note': {
-        const { day } = detail;
-        return <NoteEditor day={day} existing={stored.notes.find(note => note.day === day)?.text}
-          save={text => {
-            setStored(previous => {
-              const notes = previous.notes.filter(note => note.day !== day);
-              if (text) notes.push({ day, text });
-              return { ...previous, notes: notes.sort((a, b) => b.day.localeCompare(a.day)) };
-            });
-            go('journal');
-          }} />;
       }
       case 'pair':
         return <PairReading profile={profile} />;
@@ -250,10 +245,10 @@ function Voyage() {
       </View>
       {storageError && <Text accessibilityRole="alert" style={[S.tiny, layout.error]}>端末の保存領域にアクセスできませんでした。この画面で続けられます。</Text>}
       {ready ? <>
-        <ScrollView key={tab === 'today' ? `today-${todayVisit}` : tab} style={[layout.scroll, detail && layout.hidden]} contentContainerStyle={layout.content}
+        {tabIds.map(screen => visitedTabs.has(screen) && <ScrollView key={screen} style={[layout.scroll, (detail || tab !== screen) && layout.hidden]} contentContainerStyle={layout.content}
           keyboardShouldPersistTaps="handled">
-          {body}
-        </ScrollView>
+          {screens[screen]}
+        </ScrollView>)}
         {path.map((entry, index) => <ScrollView key={entry.kind + index}
           style={[layout.scroll, index !== path.length - 1 && layout.hidden]} contentContainerStyle={layout.content}
           keyboardShouldPersistTaps="handled">
@@ -262,11 +257,15 @@ function Voyage() {
       </> : <View style={[layout.scroll, layout.content]}><Text style={S.body}>海図をひらいています…</Text></View>}
       <View accessibilityRole="tablist" style={layout.nav}>
         {tabs.map(item => {
-          const active = tab === item.id;
-          return <Pressable key={item.id} accessibilityRole="tab" aria-selected={active} onPress={() => go(item.id)}
-            style={({ pressed }) => [layout.navItem, active && layout.navActive, pressed && { opacity: 0.65 }]}>
-            <Text aria-hidden style={[layout.mark, active && { color: C.gold }]}>{item.mark}</Text>
-            <Text style={[layout.navLabel, active && { color: C.gold }]}>{item.label}</Text>
+          const active = activeTab === item.id;
+          const unread = item.id === 'reading' && !active && !!profile && stored.readingDay !== day;
+          return <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: active }} onPress={() => go(item.id)}
+            style={({ pressed }) => [layout.navItem, active && { backgroundColor: item.accent + '20' }, pressed && { opacity: 0.65 }]}>
+            {unread && <View pointerEvents="none" style={stored.readingDay === null ? layout.newBadge : layout.dotBadge}>
+              {stored.readingDay === null && <Text style={layout.newText}>NEW</Text>}
+            </View>}
+            <Text aria-hidden style={[layout.mark, active && { color: item.accent }]}>{item.mark}</Text>
+            <Text style={[layout.navLabel, active && { color: item.accent }]}>{item.label}</Text>
           </Pressable>;
         })}
       </View>
@@ -283,10 +282,12 @@ const layout = StyleSheet.create({
   scroll: { flex: 1 },
   hidden: { display: 'none' },
   content: { padding: 16, paddingBottom: 28 },
-  nav: { flexDirection: 'row', gap: 3, paddingHorizontal: 9, paddingTop: 6, paddingBottom: 5, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.panel },
-  navItem: { flex: 1, minHeight: 51, justifyContent: 'center', alignItems: 'center', borderRadius: 13, gap: 2 },
-  navActive: { backgroundColor: C.raised },
-  mark: { color: C.aqua, fontSize: 20, lineHeight: 22 },
-  navLabel: { color: C.muted, fontWeight: '700', fontSize: 11, lineHeight: 16 },
+  nav: { flexDirection: 'row', gap: 1, paddingHorizontal: 4, paddingTop: 6, paddingBottom: 5, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.panel },
+  navItem: { flex: 1, minWidth: 0, minHeight: 51, justifyContent: 'center', alignItems: 'center', borderRadius: 13, gap: 2, position: 'relative' },
+  dotBadge: { position: 'absolute', top: 1, left: '58%', width: 9, height: 9, borderRadius: 5, backgroundColor: '#ff5a4d', zIndex: 1 },
+  newBadge: { position: 'absolute', top: 0, left: '48%', paddingHorizontal: 4, borderRadius: 7, backgroundColor: '#ff5a4d', zIndex: 1 },
+  newText: { color: '#fff', fontSize: 8, lineHeight: 12, fontWeight: '900' },
+  mark: { color: C.aqua, fontSize: 19, lineHeight: 22 },
+  navLabel: { color: C.muted, fontWeight: '700', fontSize: 10, lineHeight: 16 },
   error: { backgroundColor: '#4b2c29', padding: 8, color: C.error },
 });

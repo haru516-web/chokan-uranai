@@ -2,6 +2,7 @@ import { analyze, nameChars, strokeOf } from './strokes';
 import { NUMS, axes, blockScoreOf, ctxFor, dayTable, personalFor, yearScoreOf, type SeaContext, type SeaType } from './scoring';
 import content from './content.json';
 import readingText from './reading-text.json';
+import { dailyTypeCopy } from './dailyTypeCopy';
 
 const DAY = 86_400_000;
 export const jstToday = () => new Date(Math.floor((Date.now() + 9 * 3_600_000) / DAY) * DAY);
@@ -103,7 +104,10 @@ export function readDay(date: Date, profile: Profile) {
   const seed = context.seed + row.t.key;
   const [line, detail] = readingText.MSG[axis][seed % readingText.MSG[axis].length];
   const action = readingText.HAND[axis][(seed + 1) % readingText.HAND[axis].length].replace(/^今日の一手：/, '');
-  const outlook = { title: tiers[level], color: tierColors[level], line, detail, action };
+  const outlook = {
+    title: tiers[level], color: tierColors[level], line, detail, action,
+    typeAdvice: dailyTypeCopy(row.t, context.dayIndex, 'action'),
+  };
   const cycle = cycleFor(profile.t);
   const year = cycleTier(yearScoreOf(context.Y, profile.t).score, cycle.years);
   const block = cycleTier(blockScoreOf(context.Y, Math.floor((context.MO - 1) / 4), profile.t).score, cycle.blocks);

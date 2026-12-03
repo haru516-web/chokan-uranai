@@ -3,21 +3,20 @@ import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { currents, scenes, stages } from './art';
 import { DailyAdvice, LayeredReading } from './DailyReading';
 import { addDays, calendarEvents, content, dateKey, dateLabel, readDay, shortDate, type Profile } from './domain';
-import { BornSea, NameReadingDetails, TypeTraits } from './NameReading';
-import { SelectedQuestionReading } from './Questions';
 import { TideFlow, TideSummary } from './ResidentCard';
 import { ctxFor, labelOf, OUTER, SEASON, STAGES } from './scoring';
 import { Meter, SeaGlobe } from './TideCharts';
 import { Button, C, Card, Chip, Chips, S, Section, Tile } from './ui';
-import { findQuestion, nextTideChange, ownResident, revisitQuestion, type Question, type Reflection, type SavedQuestion } from './voyage';
+import { findQuestion, nextTideChange, revisitQuestion, type Question, type SavedQuestion } from './voyage';
+import { dailyTypeCopy } from './dailyTypeCopy';
 
 type Reading = ReturnType<typeof readDay>;
 
-export function Today({ today, profile, goMyth, openCalendar, create, ranks, onSave, questions, reflections, openQuestion, openQuestions, openHomecoming,
+export function Today({ today, profile, goMyth, openCalendar, create, ranks, questions, openQuestion, openQuestions, openHomecoming,
   shareTideCard, selectedQuestion }: {
   today: Date; profile: Profile | null; goMyth: () => void; openCalendar: (date: Date, mode: 'current' | 'stage') => void;
-  create: () => void; ranks: (date: Date) => void; onSave: (day: string) => void;
-  questions: SavedQuestion[]; reflections: Reflection[]; openQuestion: (id: string) => void;
+  create: () => void; ranks: (date: Date) => void;
+  questions: SavedQuestion[]; openQuestion: (id: string) => void;
   openQuestions: () => void; openHomecoming: () => void;
   shareTideCard: () => void;
   selectedQuestion?: { question: Question; saved: boolean; toggle: () => void; compare: () => void };
@@ -28,13 +27,12 @@ export function Today({ today, profile, goMyth, openCalendar, create, ranks, onS
   const reading = profile && readDay(date, profile);
   const c = reading?.context ?? ctxFor(date);
   const events = calendarEvents(date, profile);
-  const previous = offset === 0 && revisitQuestion(events, today, questions, reflections);
+  const previous = offset === 0 && revisitQuestion(events, today, questions);
   const question = previous && findQuestion(previous.id);
   const next = nextTideChange(today);
   const isNewMoon = events.some(event => event.includes('新月'));
   const isFullMoon = events.some(event => event.includes('満月'));
   const isToday = offset === 0;
-  const resident = profile && ownResident(profile);
   const currentQuestion = isToday && profile ? selectedQuestion : undefined;
   const revisit = question && previous && question.id !== currentQuestion?.question.id ? question : null;
   const departureDay = isToday && events.includes('私の出航日') && (!previous || !previous.title.startsWith('出航日'));
@@ -49,7 +47,7 @@ export function Today({ today, profile, goMyth, openCalendar, create, ranks, onS
   async function share() {
     if (!reading) return;
     const message = ['潮環占い｜' + dateLabel(c), labelOf(reading.row.t) + '　' + reading.row.rank + '位／160種 · ' + reading.outlook.title,
-      reading.outlook.line, '今日の一手　' + reading.outlook.action].join('\n');
+      reading.outlook.line, '今日の一手　' + reading.outlook.action, reading.outlook.typeAdvice].join('\n');
     try {
       if (Platform.OS === 'web') {
         if (navigator.share) await navigator.share({ text: message });
@@ -84,14 +82,13 @@ export function Today({ today, profile, goMyth, openCalendar, create, ranks, onS
       <Button quiet onPress={openQuestions}>名前を入れずに問いを読む</Button>
     </View>{dayNavigation}</>}
     {reading && profile && <>
-      <BornSea profile={profile} />
       <LayeredReading reading={reading} isToday={isToday}>
         <Text style={S.tiny}>海流 {c.outer + 1}／12　·　海況 {Math.floor(c.stage / 3) + 1}年目／4年</Text>
         <Text style={S.tiny}>次の潮替わり　{dateKey(next.date)} ／ あと{next.days}日</Text>
       </LayeredReading>
-      <TideFlow profile={profile} context={c} showCalendar={openCalendar} />
+      <TideFlow profile={profile} context={c} showCalendar={openCalendar}
+        dailyNote={dailyTypeCopy(reading.row.t, c.dayIndex, 'flow')} />
       <DailyAdvice reading={reading} isToday={isToday} />
-      {currentQuestion && <SelectedQuestionReading question={currentQuestion.question} profile={profile} />}
     </>}
     {!!events.length && <Chips>{events.map(event => <Chip key={event}>{event}</Chip>)}</Chips>}
     {revisit && previous && <Card>
@@ -110,11 +107,6 @@ export function Today({ today, profile, goMyth, openCalendar, create, ranks, onS
       <Text style={S.h3}>帰郷の年</Text>
       <Text style={S.body}>{c.Y - 12}年と同じ海流が巡っています。</Text>
     </Card>}
-    {profile && resident && <>
-      <Section title={resident.band + 'の考え方・人間関係'} />
-      <TypeTraits entry={resident} />
-      <NameReadingDetails profile={profile} />
-    </>}
     <Card>
       <Text style={S.kicker}>月と潮</Text><Text style={S.h3}>{c.moon}　·　{c.phaseTide}</Text>
       <SeaGlobe context={c} />
@@ -135,7 +127,6 @@ export function Today({ today, profile, goMyth, openCalendar, create, ranks, onS
     {reading && <>
       <Button quiet onPress={shareTideCard}>私の潮札を画像で共有</Button>
       <Chips>
-        <Chip onPress={() => onSave(dateKey(date))}>航海帳に記す</Chip>
         <Chip onPress={() => { void share(); }}>鑑定を共有</Chip>
       </Chips>
       {!!shareMessage && <Text selectable accessibilityLiveRegion="polite" style={S.tiny}>{shareMessage}</Text>}

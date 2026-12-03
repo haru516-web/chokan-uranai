@@ -6,15 +6,7 @@ import { blockScoreOf, OUTER, STAGES, yearScoreOf } from './scoring';
 export { questions, residents };
 export type Question = typeof questions[number];
 export type SavedQuestion = { id: string; day: string };
-export type Reflection = {
-  id: number;
-  year: number;
-  month: number;
-  questionId: string | null;
-  event: string;
-  then: string;
-  now: string;
-};
+
 
 export const categories = [
   { id: 'self', name: '自分を見失うとき' },
@@ -68,7 +60,7 @@ export function nextTideChange(today: Date) {
   return { date, days: Math.round((date.getTime() - today.getTime()) / 86_400_000) };
 }
 
-export function revisitQuestion(events: string[], today: Date, saved: SavedQuestion[], records: Reflection[]) {
+export function revisitQuestion(events: string[], today: Date, saved: SavedQuestion[]) {
   const day = dateKey(today);
   const year = today.getUTCFullYear();
   if (events.includes('私の出航日')) {
@@ -81,8 +73,6 @@ export function revisitQuestion(events: string[], today: Date, saved: SavedQuest
     if (previous) return { id: previous.id, title: '潮替わり · 前の海況で残した問い' };
   }
   if (events.includes('帰郷の年')) {
-    const previous = records.find(entry => entry.year === year - 12 && entry.questionId);
-    if (previous?.questionId) return { id: previous.questionId, title: '帰郷の年 · 同じ海流の年の問い' };
     const sameCurrent = saved.find(entry => Number(entry.day.slice(0, 4)) === year - 12);
     if (sameCurrent) return { id: sameCurrent.id, title: '帰郷の年 · 同じ海流の年の問い' };
   }

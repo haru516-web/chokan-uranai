@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { shortDate, tierColors, tiers, type readDay } from './domain';
 import { OUTER, STAGES } from './scoring';
 import { Card, S } from './ui';
+import { dailyTypeCopy } from './dailyTypeCopy';
 import type { ReactNode } from 'react';
 
 type ReadingCardProps = { reading: ReturnType<typeof readDay>; isToday?: boolean; children?: ReactNode };
@@ -16,6 +17,7 @@ export function DailyAdvice({ reading, isToday = true, children }: ReadingCardPr
     <View style={styles.action}>
       <Text accessibilityRole="header" style={S.kicker}>{day}の一手</Text>
       <Text style={S.h2}>{outlook.action}</Text>
+      <Text style={S.body}>{outlook.typeAdvice}</Text>
       {row.t.minus && row.rank > 80 && <Text style={S.body}>「−」の名札は向かい風を受けやすい読みです。今いる場所を守ることも、一つの舵の切り方です。</Text>}
       {children}
     </View>
@@ -23,7 +25,7 @@ export function DailyAdvice({ reading, isToday = true, children }: ReadingCardPr
 }
 
 export function LayeredReading({ reading, isToday = true, children }: ReadingCardProps) {
-  const { context, layers } = reading;
+  const { context, layers, row } = reading;
   const blockStart = Math.floor((context.MO - 1) / 4) * 4 + 1;
   return <Card>
     <Text style={S.kicker}>年・4か月・{isToday ? '今日' : 'この日'}</Text>
@@ -40,6 +42,9 @@ export function LayeredReading({ reading, isToday = true, children }: ReadingCar
       </View>)}
     </View>
     <Text style={S.body}>{layers.text}</Text>
+    <Text style={S.body}><Text style={S.h3}>年　</Text>{dailyTypeCopy(row.t, context.dayIndex, 'year')}</Text>
+    <Text style={S.body}><Text style={S.h3}>月　</Text>{dailyTypeCopy(row.t, context.dayIndex, 'month')}</Text>
+    <Text style={S.body}><Text style={S.h3}>日　</Text>{dailyTypeCopy(row.t, context.dayIndex, 'summary', 2)}</Text>
     {children}
   </Card>;
 }

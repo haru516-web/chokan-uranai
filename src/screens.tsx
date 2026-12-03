@@ -3,16 +3,14 @@ import { Image } from 'expo-image';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { currents, residentArt, scenes, stages } from './art';
 import { addDays, calendarEvents, content, cycleFor, cycleTier, dateLabel, lifeFields, residentIndex, shortDate, tierColors, tiers, type Profile } from './domain';
-import { ReflectionCards } from './LifeChart';
 import { GodAnimation } from './GodAnimation';
-import { TypeTraits } from './NameReading';
+import { TypeFortunes, TypeTraits } from './NameReading';
 import { TideMarks } from './ResidentCard';
 import { ctxFor, dayTable, labelOf, OUTER, SEASON, STAGES, yearScoreOf, blockScoreOf } from './scoring';
 import { TideWheel } from './TideCharts';
 import { Art, Button, C, Card, Chip, Chips, Heading, S, Section, Tile } from './ui';
-import { findQuestion, ownResident, residents, type Reflection, type SavedQuestion } from './voyage';
+import { ownResident, residents } from './voyage';
 
-export type Note = { day: string; text: string };
 export type OpenResident = (index: number) => void;
 
 export function Calendar({ today, profile, initial }: { today: Date; profile: Profile | null; initial?: { date: Date; mode: 'current' | 'stage' } }) {
@@ -141,12 +139,12 @@ export function Atlas({ profile, favorites, open, myth, pair }: {
   const visible = residents.map((resident, index) => ({ ...resident, index })).filter(resident => {
     return (season === null || Math.floor(resident.index / 4) === season) &&
       (depth === null || resident.index % 4 === depth) && (!onlySaved || favorites.includes(resident.index)) &&
-      [resident.band, resident.subtitle].some(text => text.includes(query.trim()));
+      resident.band.includes(query.trim());
   });
   return <View style={S.stack}>
     <Heading tag="図鑑" title="潮環占いの16タイプ" body="生年月日で決まる季節と、名前の画数で決まる深さを組み合わせた占いタイプです。気になるタイプを選ぶと、考え方や人との関わり方を読めます。" />
     <TextInput accessibilityLabel="占いタイプを検索" value={query} onChangeText={setQuery}
-      style={S.field} placeholder="例：冬の深海、番人" placeholderTextColor={C.muted} />
+      style={S.field} placeholder="例：冬の深海" placeholderTextColor={C.muted} />
     <Chips>
       <Chip active={season === null} onPress={() => setSeason(null)}>すべての季節</Chip>
       {['春', '夏', '秋', '冬'].map((name, i) => <Chip key={name} active={season === i} onPress={() => setSeason(season === i ? null : i)}>{name}</Chip>)}
@@ -158,12 +156,12 @@ export function Atlas({ profile, favorites, open, myth, pair }: {
     <Text style={S.tiny}>{visible.length} / 16　·　お気に入り {favorites.length}件</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>
       {visible.map(resident => <Pressable key={resident.id} accessibilityRole="button" onPress={() => open(resident.index)}
-        accessibilityLabel={[resident.band, resident.subtitle, resident.index === own ? 'あなたのタイプ' : ''].filter(Boolean).join('、')}
+        accessibilityLabel={[resident.index === own && profile ? labelOf(profile.t) : resident.band, resident.index === own ? 'あなたのタイプ' : ''].filter(Boolean).join('、')}
         style={[S.card, { width: '48.5%' }]}>
         <View style={{ padding: 11, gap: 3 }}>
           <Text style={S.kicker}>NO. {resident.id}{resident.index === own ? ' · あなた' : ''}{favorites.includes(resident.index) ? ' · ★' : ''}</Text>
-          <Text style={S.h2}>{resident.band}</Text>
-          <Text style={S.body}>{resident.subtitle}</Text>
+          <Text style={S.h2}>{resident.index === own && profile ? labelOf(profile.t) : resident.band}</Text>
+          {resident.index === own && <Text style={S.body}>{resident.band}</Text>}
         </View>
         <Image source={residentArt[resident.index]} style={{ width: '100%', aspectRatio: 1 }} contentFit="cover" accessible={false} />
         <Text style={[S.tiny, { padding: 11 }]}>{resident.summary}</Text>
@@ -182,7 +180,7 @@ export function Resident({ index, profile, favorite, toggle }: { index: number; 
   const season = SEASON[(Math.floor(index / 4) + 1) % 4];
   const depth = own && content.depths[own.t.ni];
   return <View style={S.stack}>
-    <Heading tag={'占いタイプ ' + entry.id + '／16'} title={entry.band} body={entry.subtitle} />
+    <Heading tag={'占いタイプ ' + entry.id + '／16'} title={own ? labelOf(own.t) : entry.band} body={own ? entry.band : undefined} />
     <View style={[S.card, { width: '100%', maxWidth: 360, alignSelf: 'center' }]}>
       <Image source={residentArt[index]} style={{ width: '100%', aspectRatio: 1 }} contentFit="cover" accessible accessibilityLabel={entry.band + 'のイラスト'} />
     </View>
@@ -193,7 +191,8 @@ export function Resident({ index, profile, favorite, toggle }: { index: number; 
       <Text style={S.h3}>{entry.hook}</Text>
       <Text style={S.body}>{entry.inner}</Text>
     </Card>
-    <TypeTraits entry={entry} />
+    <TypeFortunes entry={entry} type={own?.t} />
+    <TypeTraits entry={entry} type={own?.t} />
     <Text style={S.tiny}>この占いタイプは、自分の考え方や日々の過ごし方を振り返るためのヒントです。</Text>
     {own && depth && <Card>
       <Text style={S.kicker}>YOUR EXACT TIDE CARD</Text><Text style={S.h2}>{labelOf(own.t)}</Text>
@@ -239,70 +238,6 @@ export function Chapter({ index, read, done, open }: { index: number; read: bool
     </View>
     <Button quiet={read} onPress={done}>{read ? '✓ 読了済み' : '読了を記録する'}</Button>
     {index < content.chapters.length - 1 && <Button quiet onPress={() => open(index + 1)}>次の章へ　›</Button>}
-  </View>;
-}
-
-export function Journal({ profile, notes, edit, pair, create, openNote, showToday, onForget, questions, reflections, openTrail, editReflection, openChart }: {
-  profile: Profile | null; notes: Note[]; edit: () => void; pair: () => void; create: () => void;
-  openNote: (day: string) => void; showToday: () => void; onForget: () => void;
-  questions: SavedQuestion[]; reflections: Reflection[]; openTrail: (id: string) => void;
-  editReflection: (record: Reflection) => void; openChart: () => void;
-}) {
-  const [confirm, setConfirm] = useState(false);
-  const resident = profile && ownResident(profile);
-  const trails = [...new Set([...questions.map(entry => entry.id), ...reflections.flatMap(record => record.questionId ? [record.questionId] : [])])];
-  return <View style={S.stack}>
-    <Heading tag="THE LOGBOOK" title="航海帳" body="自分の潮札と、海を見て考えたことを残す場所。" />
-    <View style={S.card}><Art source={scenes[2]} height={140} /></View>
-    <Card>
-      {profile && resident ? <>
-        <Text style={S.kicker}>MY TIDE CARD</Text><Text style={S.h2}>{resident.band}</Text>
-        <Text style={S.body}>{resident.subtitle}</Text>
-        <Text style={S.tiny}>正確な名札 {labelOf(profile.t)}</Text>
-        <Button onPress={showToday}>私の占い結果を見る</Button>
-        <Button quiet onPress={edit}>入力内容を変更</Button>
-        {confirm ? <View style={S.stack}><Text style={S.body}>この端末の潮札と入力内容を削除しますか？</Text>
-          <Chips><Chip onPress={() => setConfirm(false)}>キャンセル</Chip><Chip active onPress={() => { onForget(); setConfirm(false); }}>潮札を削除</Chip></Chips>
-        </View> : <Chip onPress={() => setConfirm(true)}>潮札を削除する</Chip>}
-      </> : <><Text style={S.h3}>私の潮札</Text><Button onPress={edit}>潮札をつくる</Button></>}
-    </Card>
-    <Button quiet onPress={pair}>二人の海をみる</Button>
-    <Section title="同じ問いの航跡" note="残した日と、問いにつながる出来事を読み直せます。" />
-    {trails.length === 0 && <Text style={S.body}>まだ残した問いはありません。</Text>}
-    {trails.map(id => {
-      const question = findQuestion(id);
-      return question && <Pressable accessibilityRole="button" key={id} onPress={() => openTrail(id)} style={[S.card, S.pad]}>
-        <Text style={S.kicker}>{id}　{question.title}</Text><Text style={S.h3}>{question.question}</Text>
-      </Pressable>;
-    })}
-    <Section title="あの頃の海の記録" note="出来事、当時の受け取り方、今の受け取り方を並べて読めます。" />
-    <ReflectionCards records={reflections} edit={editReflection} />
-    <Button quiet onPress={openChart}>人生の海図から記録する</Button>
-    <Section title="私の記録" note="航海帳・お気に入り・読了の記録は、この端末に保存されます。" />
-    <Button quiet onPress={create}>今日の記録を書く</Button>
-    {notes.length === 0 && <Text style={S.body}>まだ記録がありません。</Text>}
-    {notes.map(note => <Pressable accessibilityRole="button" key={note.day} onPress={() => openNote(note.day)} style={[S.card, S.pad]}>
-      <Text style={S.kicker}>{note.day}</Text><Text numberOfLines={2} style={S.body}>{note.text}</Text>
-    </Pressable>)}
-    <Card><Text style={S.h3}>潮環占いについて</Text><Text style={S.body}>潮環占いは、四季・名前の画数・暦を使って自分の状況を見つめるための創作占いです。人生の予測や性格を測定する方法としては実証されていません。月の形と距離は日本時間の正午を基準に計算しています。年の海流と四か月の海況は、暦に重ねた物語上の象徴です。</Text>
-      <Text style={S.tiny}>漢字の画数　KANJIDIC2 © EDRDG（CC BY-SA 4.0）　／　月の計算　Jean Meeus『Astronomical Algorithms』</Text></Card>
-  </View>;
-}
-
-export function NoteEditor({ day, existing, save }: { day: string; existing?: string; save: (text: string) => void }) {
-  const [text, setText] = useState(existing ?? '');
-  const [confirm, setConfirm] = useState(false);
-  return <View style={S.stack}>
-    <Heading tag={day} title="航海帳に記す" body="今日見たもの、考えたこと、次に持っていきたいもの。" />
-    <Card>
-      <TextInput accessibilityLabel="航海の記録" multiline maxLength={1200} value={text} onChangeText={setText}
-        placeholder="海を見て、何を考えましたか。" placeholderTextColor={C.muted} style={[S.field, { minHeight: 180, textAlignVertical: 'top' }]} />
-      <Text style={S.tiny}>{text.length} / 1200</Text>
-      <Button disabled={!text.trim()} onPress={() => save(text.trim())}>記録を保存</Button>
-      {existing && (confirm
-        ? <Chips><Chip onPress={() => setConfirm(false)}>キャンセル</Chip><Chip active onPress={() => save('')}>記録を削除</Chip></Chips>
-        : <Chip onPress={() => setConfirm(true)}>記録を削除する</Chip>)}
-    </Card>
   </View>;
 }
 
